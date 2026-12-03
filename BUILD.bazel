@@ -1,0 +1,49 @@
+load(
+    "//bazel:dist.bzl",
+    "linux_aarch64_dist",
+    "linux_x86_64_dist",
+    "macos_aarch64_dist",
+    "windows_x86_64_dist",
+)
+
+package(default_visibility = ["//visibility:public"])
+
+alias(
+    name = "ast-grep",
+    actual = "@ast_grep//:ast-grep",
+)
+
+alias(
+    name = "sg",
+    actual = "@ast_grep//:sg",
+)
+
+linux_x86_64_dist(
+    name = "ast-grep-x86_64-unknown-linux-gnu",
+    srcs = ["@ast_grep//:ast-grep"],
+)
+
+linux_aarch64_dist(
+    name = "ast-grep-aarch64-unknown-linux-gnu",
+    srcs = ["@ast_grep//:ast-grep"],
+)
+
+macos_aarch64_dist(
+    name = "ast-grep-aarch64-apple-darwin",
+    srcs = ["@ast_grep//:ast-grep"],
+)
+
+windows_x86_64_dist(
+    name = "ast-grep-x86_64-pc-windows-gnullvm",
+    srcs = ["@ast_grep//:ast-grep"],
+)
+
+filegroup(
+    name = "dist",
+    srcs = [
+        ":ast-grep-aarch64-apple-darwin",
+        ":ast-grep-aarch64-unknown-linux-gnu",
+        ":ast-grep-x86_64-pc-windows-gnullvm",
+        ":ast-grep-x86_64-unknown-linux-gnu",
+    ],
+)

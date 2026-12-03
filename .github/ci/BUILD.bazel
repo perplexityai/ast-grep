@@ -1,0 +1,15 @@
+# Archive on the Linux executor, including for Darwin and Windows targets.
+genrule(
+    name = "smoke_archive",
+    testonly = True,
+    srcs = [
+        "//:ast-grep",
+        "//:sg",
+    ],
+    outs = ["smoke.tar.gz"],
+    cmd = "mkdir -p $(@D)/smoke && " + select({
+        "@platforms//os:windows": "cp $(location //:ast-grep) $(@D)/smoke/ast-grep.exe && cp $(location //:sg) $(@D)/smoke/sg.exe && ",
+        "//conditions:default": "cp $(location //:ast-grep) $(@D)/smoke/ast-grep && cp $(location //:sg) $(@D)/smoke/sg && ",
+    }) + "tar -czf $@ -C $(@D)/smoke .",
+    tags = ["manual"],
+)

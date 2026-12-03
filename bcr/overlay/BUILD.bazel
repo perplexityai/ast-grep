@@ -1,0 +1,345 @@
+load("@rules_rs//rs:rust_binary.bzl", "rust_binary")
+load("@rules_rs//rs:rust_library.bzl", "rust_library")
+load("@rules_rs//rs:rust_test.bzl", "rust_test")
+
+package(default_visibility = ["//visibility:public"])
+
+exports_files([
+    "Cargo.lock",
+    "Cargo.toml",
+    "LICENSE",
+])
+
+_VERSION = "0.51.3"
+
+_EDITION = "2024"
+
+_BUILTIN_PARSER_FEATURES = [
+    "builtin-parser",
+    "tree-sitter-bash",
+    "tree-sitter-c",
+    "tree-sitter-cpp",
+    "tree-sitter-c-sharp",
+    "tree-sitter-css",
+    "tree-sitter-dart",
+    "tree-sitter-elixir",
+    "tree-sitter-go",
+    "tree-sitter-haskell",
+    "tree-sitter-hcl",
+    "tree-sitter-html",
+    "tree-sitter-java",
+    "tree-sitter-javascript",
+    "tree-sitter-json",
+    "tree-sitter-kotlin",
+    "tree-sitter-lua",
+    "tree-sitter-md",
+    "tree-sitter-nix",
+    "tree-sitter-php",
+    "tree-sitter-python",
+    "tree-sitter-ruby",
+    "tree-sitter-rust",
+    "tree-sitter-scala",
+    "tree-sitter-solidity",
+    "tree-sitter-swift",
+    "tree-sitter-typescript",
+    "tree-sitter-yaml",
+    "tree-sitter-zig",
+]
+
+rust_library(
+    name = "ast_grep_core",
+    srcs = glob(["crates/core/src/**/*.rs"]),
+    crate_features = ["tree-sitter"],
+    crate_name = "ast_grep_core",
+    crate_root = "crates/core/src/lib.rs",
+    edition = _EDITION,
+    version = _VERSION,
+    deps = [
+        "@ast_grep_crates//bit-set",
+        "@ast_grep_crates//regex",
+        "@ast_grep_crates//thiserror",
+        "@ast_grep_crates//tree-sitter",
+    ],
+)
+
+rust_test(
+    name = "ast_grep_core_test",
+    size = "small",
+    crate = ":ast_grep_core",
+    crate_features = ["tree-sitter"],
+    deps = [
+        "@ast_grep_crates//tree-sitter-typescript",
+    ],
+)
+
+rust_library(
+    name = "ast_grep_config",
+    srcs = glob(["crates/config/src/**/*.rs"]),
+    crate_features = ["tree-sitter"],
+    crate_name = "ast_grep_config",
+    crate_root = "crates/config/src/lib.rs",
+    edition = _EDITION,
+    version = _VERSION,
+    deps = [
+        ":ast_grep_core",
+        "@ast_grep_crates//bit-set",
+        "@ast_grep_crates//globset",
+        "@ast_grep_crates//regex",
+        "@ast_grep_crates//schemars",
+        "@ast_grep_crates//serde",
+        "@ast_grep_crates//serde-saphyr",
+        "@ast_grep_crates//serde-value",
+        "@ast_grep_crates//serde_regex",
+        "@ast_grep_crates//thiserror",
+    ],
+)
+
+rust_test(
+    name = "ast_grep_config_test",
+    size = "small",
+    crate = ":ast_grep_config",
+    crate_features = ["tree-sitter"],
+    deps = [
+        "@ast_grep_crates//tree-sitter-typescript",
+    ],
+)
+
+rust_library(
+    name = "ast_grep_dynamic",
+    srcs = glob(["crates/dynamic/src/**/*.rs"]),
+    crate_name = "ast_grep_dynamic",
+    crate_root = "crates/dynamic/src/lib.rs",
+    edition = _EDITION,
+    version = _VERSION,
+    deps = [
+        ":ast_grep_core",
+        "@ast_grep_crates//ignore",
+        "@ast_grep_crates//libloading",
+        "@ast_grep_crates//serde",
+        "@ast_grep_crates//target-tuple",
+        "@ast_grep_crates//thiserror",
+        "@ast_grep_crates//tree-sitter",
+    ],
+)
+
+rust_test(
+    name = "ast_grep_dynamic_test",
+    # Upstream test_load_parser / test_register_lang dlopen ../../fixtures/json-{linux,mac}.so
+    # relative to crates/dynamic using prebuilt host-specific shared libraries.
+    args = [
+        "--skip",
+        "test::test_load_parser",
+        "--skip",
+        "test::test_register_lang",
+    ],
+    crate = ":ast_grep_dynamic",
+    size = "small",
+    deps = [
+        "@ast_grep_crates//serde-saphyr",
+    ],
+)
+
+rust_library(
+    name = "ast_grep_language",
+    srcs = glob(["crates/language/src/**/*.rs"]),
+    aliases = {
+        "@ast_grep_crates//tree-sitter-kotlin-sg": "tree_sitter_kotlin",
+    },
+    crate_features = _BUILTIN_PARSER_FEATURES,
+    crate_name = "ast_grep_language",
+    crate_root = "crates/language/src/lib.rs",
+    edition = _EDITION,
+    version = _VERSION,
+    deps = [
+        ":ast_grep_core",
+        "@ast_grep_crates//ignore",
+        "@ast_grep_crates//serde",
+        "@ast_grep_crates//tree-sitter",
+        "@ast_grep_crates//tree-sitter-bash",
+        "@ast_grep_crates//tree-sitter-c",
+        "@ast_grep_crates//tree-sitter-c-sharp",
+        "@ast_grep_crates//tree-sitter-cpp",
+        "@ast_grep_crates//tree-sitter-css",
+        "@ast_grep_crates//tree-sitter-dart",
+        "@ast_grep_crates//tree-sitter-elixir",
+        "@ast_grep_crates//tree-sitter-go",
+        "@ast_grep_crates//tree-sitter-haskell",
+        "@ast_grep_crates//tree-sitter-hcl",
+        "@ast_grep_crates//tree-sitter-html",
+        "@ast_grep_crates//tree-sitter-java",
+        "@ast_grep_crates//tree-sitter-javascript",
+        "@ast_grep_crates//tree-sitter-json",
+        "@ast_grep_crates//tree-sitter-kotlin-sg",
+        "@ast_grep_crates//tree-sitter-lua",
+        "@ast_grep_crates//tree-sitter-md",
+        "@ast_grep_crates//tree-sitter-nix",
+        "@ast_grep_crates//tree-sitter-php",
+        "@ast_grep_crates//tree-sitter-python",
+        "@ast_grep_crates//tree-sitter-ruby",
+        "@ast_grep_crates//tree-sitter-rust",
+        "@ast_grep_crates//tree-sitter-scala",
+        "@ast_grep_crates//tree-sitter-solidity",
+        "@ast_grep_crates//tree-sitter-swift",
+        "@ast_grep_crates//tree-sitter-typescript",
+        "@ast_grep_crates//tree-sitter-yaml",
+        "@ast_grep_crates//tree-sitter-zig",
+    ],
+)
+
+rust_test(
+    name = "ast_grep_language_test",
+    size = "small",
+    crate = ":ast_grep_language",
+    crate_features = _BUILTIN_PARSER_FEATURES,
+)
+
+rust_library(
+    name = "ast_grep_lsp",
+    srcs = glob(["crates/lsp/src/**/*.rs"]),
+    crate_name = "ast_grep_lsp",
+    crate_root = "crates/lsp/src/lib.rs",
+    edition = _EDITION,
+    version = _VERSION,
+    deps = [
+        ":ast_grep_config",
+        ":ast_grep_core",
+        "@ast_grep_crates//anyhow",
+        "@ast_grep_crates//dashmap",
+        "@ast_grep_crates//serde",
+        "@ast_grep_crates//serde_json",
+        "@ast_grep_crates//tower-lsp-server",
+    ],
+)
+
+rust_test(
+    name = "ast_grep_lsp_test",
+    size = "small",
+    crate = ":ast_grep_lsp",
+    deps = [
+        ":ast_grep_language",
+        "@ast_grep_crates//futures",
+        "@ast_grep_crates//tokio",
+        "@ast_grep_crates//tokio-stream",
+        "@ast_grep_crates//tokio-util",
+    ],
+)
+
+rust_library(
+    name = "ast_grep_outline",
+    srcs = glob(["crates/outline/src/**/*.rs"]),
+    compile_data = glob(["crates/outline/src/default_rules/*.yml"]),
+    crate_name = "ast_grep_outline",
+    crate_root = "crates/outline/src/lib.rs",
+    edition = _EDITION,
+    version = _VERSION,
+    deps = [
+        ":ast_grep_config",
+        ":ast_grep_core",
+        "@ast_grep_crates//regex",
+        "@ast_grep_crates//serde",
+        "@ast_grep_crates//serde-saphyr",
+        "@ast_grep_crates//thiserror",
+    ],
+)
+
+rust_test(
+    name = "ast_grep_outline_test",
+    size = "small",
+    crate = ":ast_grep_outline",
+    deps = [
+        ":ast_grep_language",
+        "@ast_grep_crates//serde_json",
+    ],
+)
+
+rust_library(
+    name = "ast_grep_lib",
+    srcs = glob(
+        ["crates/cli/src/**/*.rs"],
+        exclude = [
+            "crates/cli/src/main.rs",
+            "crates/cli/src/bin/**/*.rs",
+        ],
+    ),
+    crate_name = "ast_grep",
+    crate_root = "crates/cli/src/lib.rs",
+    edition = _EDITION,
+    rustc_env = {
+        "CARGO_PKG_NAME": "ast-grep",
+    },
+    version = _VERSION,
+    deps = [
+        ":ast_grep_config",
+        ":ast_grep_core",
+        ":ast_grep_dynamic",
+        ":ast_grep_language",
+        ":ast_grep_lsp",
+        ":ast_grep_outline",
+        "@ast_grep_crates//ansi_term",
+        "@ast_grep_crates//anyhow",
+        "@ast_grep_crates//clap",
+        "@ast_grep_crates//clap_complete",
+        "@ast_grep_crates//codespan-reporting",
+        "@ast_grep_crates//crossterm",
+        "@ast_grep_crates//dashmap",
+        "@ast_grep_crates//directories",
+        "@ast_grep_crates//fs2",
+        "@ast_grep_crates//ignore",
+        "@ast_grep_crates//inquire",
+        "@ast_grep_crates//regex",
+        "@ast_grep_crates//serde",
+        "@ast_grep_crates//serde-saphyr",
+        "@ast_grep_crates//serde-sarif",
+        "@ast_grep_crates//serde_json",
+        "@ast_grep_crates//similar",
+        "@ast_grep_crates//smallvec",
+        "@ast_grep_crates//tempfile",
+        "@ast_grep_crates//termimad",
+        "@ast_grep_crates//terminal-light",
+        "@ast_grep_crates//tokio",
+        "@ast_grep_crates//tracing-subscriber",
+        "@ast_grep_crates//tree-sitter",
+    ],
+)
+
+rust_test(
+    name = "ast_grep_cli_test",
+    size = "small",
+    crate = ":ast_grep_lib",
+    deps = [
+        "@ast_grep_crates//assert_cmd",
+        "@ast_grep_crates//predicates",
+    ],
+)
+
+rust_binary(
+    name = "ast-grep",
+    srcs = ["crates/cli/src/main.rs"],
+    crate_name = "ast_grep_bin",
+    crate_root = "crates/cli/src/main.rs",
+    edition = _EDITION,
+    rustc_env = {
+        "CARGO_PKG_NAME": "ast-grep",
+    },
+    version = _VERSION,
+    deps = [
+        ":ast_grep_lib",
+        "@ast_grep_crates//anyhow",
+    ],
+)
+
+rust_binary(
+    name = "sg",
+    srcs = ["crates/cli/src/bin/alias.rs"],
+    crate_name = "sg",
+    crate_root = "crates/cli/src/bin/alias.rs",
+    edition = _EDITION,
+    rustc_env = {
+        "CARGO_PKG_NAME": "ast-grep",
+    },
+    version = _VERSION,
+    deps = [
+        ":ast_grep_lib",
+        "@ast_grep_crates//anyhow",
+    ],
+)

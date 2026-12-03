@@ -1,0 +1,9 @@
+common --enable_bzlmod
+common --repo_env=BAZEL_DO_NOT_DETECT_CPP_TOOLCHAIN=1
+common --repo_env=BAZEL_NO_APPLE_CPP_TOOLCHAIN=1
+common --@llvm//config:experimental_stub_libgcc_s=True
+common --enable_platform_specific_config
+common:linux --host_platform=//:local_gnu
+common:windows --host_platform=//:local_windows_msvc
+build --show_result=0
+test --test_output=errors

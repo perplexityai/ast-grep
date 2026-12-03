@@ -1,0 +1,9 @@
+/bazel-*
+/dist/
+/artifacts/
+/node_modules/
+__pycache__/
+/tests/bcr/MODULE.bazel.lock
+/tests/bcr/bazel-*
+
+.ci-artifacts/

@@ -1,0 +1,23 @@
+{
+    "homepage": "https://ast-grep.github.io/",
+    "maintainers": [
+        {
+            "email": "holevietlong@gmail.com",
+            "github": "longlho",
+            "github_user_id": 198255,
+            "name": "Long Ho"
+        },
+        {
+            "email": "ossmaintainers@perplexity.ai",
+            "github": "pplx-oss",
+            "github_user_id": 287052873
+        }
+    ],
+    "repository": [
+        "github:ast-grep/ast-grep"
+    ],
+    "versions": [
+        "0.51.3"
+    ],
+    "yanked_versions": {}
+}
