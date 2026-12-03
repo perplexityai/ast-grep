@@ -25,8 +25,8 @@ def main() -> int:
     template = (source / "MODULE.bazel").read_text()
     if template != (source / "overlay/MODULE.bazel").read_text():
         raise ValueError("registry and overlay MODULE.bazel templates differ")
-    if '">=8.5.0"' not in template or '"<10.0.0"' in template:
-        raise ValueError("overlay must support Bazel 8.5 or newer")
+    if '">=8.7.0"' not in template or '"<10.0.0"' in template:
+        raise ValueError("overlay must support Bazel 8.7 or newer")
 
     pin = json.loads((source / "source.json").read_text())
     development = (ROOT / "MODULE.bazel").read_text()

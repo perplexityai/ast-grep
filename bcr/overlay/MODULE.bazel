@@ -2,7 +2,7 @@ module(
     name = "ast-grep",
     version = "",
     bazel_compatibility = [
-        ">=8.5.0",
+        ">=8.7.0",
     ],
 )
 
