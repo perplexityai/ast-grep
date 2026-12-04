@@ -1,1 +1,15 @@
-exports_files(["defs.bzl"])
+load("@rules_rs//rs:rust_test.bzl", "rust_test")
+
+exports_files([
+    "defs.bzl",
+    "launcher.rs",
+])
+
+rust_test(
+    name = "launcher_test",
+    srcs = ["launcher.rs"],
+    edition = "2024",
+    rustc_env = {
+        "AST_GREP_MANIFEST_RLOC": "",
+    },
+)

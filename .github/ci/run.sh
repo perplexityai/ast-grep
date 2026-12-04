@@ -32,7 +32,7 @@ case "${1:-}" in
         --registry="file://$registry" \
         --registry=https://bcr.bazel.build \
         ${platform_flags[@]+"${platform_flags[@]}"} \
-        //:smoke_test @ast-grep//:all
+        //:smoke_test @ast-grep//...
     )
     (
       cd examples/custom_language
