@@ -183,5 +183,6 @@ def ast_grep_binary(
         rustc_env = {
             "AST_GREP_MANIFEST_RLOC": "$(rlocationpath :" + manifest_target + ")",
         },
+        deps = [Label("@rules_rust//rust/runfiles")],
         **kwargs
     )

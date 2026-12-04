@@ -12,4 +12,5 @@ rust_test(
     rustc_env = {
         "AST_GREP_MANIFEST_RLOC": "",
     },
+    deps = ["@rules_rust//rust/runfiles"],
 )

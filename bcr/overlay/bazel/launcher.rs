@@ -1,9 +1,10 @@
-use std::collections::HashMap;
 use std::env;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode};
 use std::time::{SystemTime, UNIX_EPOCH};
+
+use runfiles::{Runfiles, rlocation};
 
 const MANIFEST_RLOC: &str = env!("AST_GREP_MANIFEST_RLOC");
 
@@ -68,67 +69,13 @@ fn parse_manifest(text: &str) -> Result<Manifest, String> {
     })
 }
 
-enum Runfiles {
-    Dir(PathBuf),
-    Manifest(HashMap<String, PathBuf>),
-}
-
-impl Runfiles {
-    fn discover() -> Result<Self, String> {
-        if let Ok(manifest) = env::var("RUNFILES_MANIFEST_FILE") {
-            if !manifest.is_empty() && Path::new(&manifest).is_file() {
-                let text = fs::read_to_string(&manifest)
-                    .map_err(|e| format!("failed to read runfiles manifest {manifest}: {e}"))?;
-                let mut map = HashMap::new();
-                for line in text.lines() {
-                    if let Some((k, v)) = line.split_once(' ') {
-                        map.insert(k.to_string(), PathBuf::from(v));
-                    }
-                }
-                return Ok(Self::Manifest(map));
-            }
-        }
-        for var in ["RUNFILES_DIR", "TEST_SRCDIR"] {
-            if let Ok(dir) = env::var(var) {
-                if !dir.is_empty() && Path::new(&dir).is_dir() {
-                    return Ok(Self::Dir(PathBuf::from(dir)));
-                }
-            }
-        }
-        if let Ok(exe) = env::current_exe() {
-            let candidate = PathBuf::from(format!("{}.runfiles", exe.display()));
-            if candidate.is_dir() {
-                return Ok(Self::Dir(candidate));
-            }
-        }
-        if let Some(arg0) = env::args_os().next() {
-            let candidate = PathBuf::from(format!("{}.runfiles", Path::new(&arg0).display()));
-            if candidate.is_dir() {
-                return Ok(Self::Dir(candidate));
-            }
-        }
-        Err("could not locate Bazel runfiles (set RUNFILES_DIR or RUNFILES_MANIFEST_FILE)".into())
-    }
-
-    fn rlocation(&self, path: &str) -> Result<PathBuf, String> {
-        match self {
-            Self::Dir(root) => {
-                let p = root.join(path);
-                if p.exists() {
-                    Ok(p)
-                } else {
-                    Err(format!(
-                        "runfile not found: {} (under {})",
-                        path,
-                        root.display()
-                    ))
-                }
-            }
-            Self::Manifest(map) => map
-                .get(path)
-                .cloned()
-                .ok_or_else(|| format!("runfile not found in manifest: {path}")),
-        }
+fn resolve_runfile(rf: &Runfiles, rloc: &str) -> Result<PathBuf, String> {
+    let path = rlocation!(rf, rloc)
+        .ok_or_else(|| format!("runfile not found: {rloc}"))?;
+    if path.exists() {
+        Ok(path)
+    } else {
+        Err(format!("runfile not found: {rloc} (resolved to {})", path.display()))
     }
 }
 
@@ -170,7 +117,7 @@ fn rebase_scalar_path(raw: &str, base_dir: &Path) -> String {
 fn render_custom_languages(languages: &[LangSpec], rf: &Runfiles) -> Result<String, String> {
     let mut block = String::new();
     for lang in languages {
-        let lib_path = rf.rlocation(&lang.lib_rloc)?;
+        let lib_path = resolve_runfile(rf, &lang.lib_rloc)?;
         let lib_abs = fs::canonicalize(&lib_path).unwrap_or(lib_path);
         block.push_str(&format!("  {}:\n", lang.name));
         block.push_str(&format!(
@@ -277,14 +224,14 @@ fn is_passthrough(args: &[String]) -> bool {
 }
 
 fn main() -> ExitCode {
-    let rf = match Runfiles::discover() {
+    let rf = match Runfiles::create() {
         Ok(r) => r,
         Err(e) => {
             eprintln!("ast-grep launcher error: {e}");
             return ExitCode::FAILURE;
         }
     };
-    let manifest_path = match rf.rlocation(MANIFEST_RLOC) {
+    let manifest_path = match resolve_runfile(&rf, MANIFEST_RLOC) {
         Ok(p) => p,
         Err(e) => {
             eprintln!("ast-grep launcher error: {e}");
@@ -308,7 +255,7 @@ fn main() -> ExitCode {
             return ExitCode::FAILURE;
         }
     };
-    let ast_grep_bin = match rf.rlocation(&manifest.ast_grep_rloc) {
+    let ast_grep_bin = match resolve_runfile(&rf, &manifest.ast_grep_rloc) {
         Ok(p) => p,
         Err(e) => {
             eprintln!("ast-grep launcher error: {e}");
