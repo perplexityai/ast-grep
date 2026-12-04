@@ -8,6 +8,10 @@ version="$("$AST_GREP" --version)"
 echo "version: $version"
 [[ "$version" == ast-grep\ * ]]
 
+custom_version="$("$CUSTOM_AST_GREP" --version)"
+echo "custom version: $custom_version"
+[[ "$custom_version" == ast-grep\ * ]]
+
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 cat > "$work/sample.js" <<'EOF'
@@ -19,8 +23,7 @@ out="$("$AST_GREP" run -p 'console.log($MSG)' -l js "$work/sample.js")"
 echo "$out"
 grep -q 'console.log("hello")' <<< "$out"
 
-# Verify statically linked custom tree-sitter language works with zero sgconfig.yml
-# and zero --custom-languages=allow flags (both explicit -l and extension auto-detect).
+# 1. Verify runfiles-bundled custom tree-sitter language with NO sgconfig.yml.
 cat > "$work/sample.mini" <<'EOF'
 foo = bar
 EOF
@@ -43,6 +46,20 @@ rule:
 EOF
 
 scan_out="$("$CUSTOM_AST_GREP" scan -r "$work/rule.yml" "$work/sample.mini" || true)"
-echo "custom scan: $scan_out"
+echo "custom scan (-r): $scan_out"
 grep -q 'no-foo-assign' <<< "$scan_out"
 grep -q 'foo = bar' <<< "$scan_out"
+
+# 2. Verify merging with an existing project sgconfig.yml (rebasing relative ruleDirs).
+mkdir -p "$work/project/rules"
+cp "$work/rule.yml" "$work/project/rules/no-foo.yml"
+cp "$work/sample.mini" "$work/project/sample.mini"
+cat > "$work/project/sgconfig.yml" <<'EOF'
+ruleDirs:
+  - rules
+EOF
+
+proj_scan_out="$(cd "$work/project" && "$OLDPWD/$CUSTOM_AST_GREP" scan || true)"
+echo "custom project scan: $proj_scan_out"
+grep -q 'no-foo-assign' <<< "$proj_scan_out"
+grep -q 'foo = bar' <<< "$proj_scan_out"

@@ -48,10 +48,10 @@ toolchains without registration conflicts.
 
 ## Custom tree-sitter languages
 
-To compile custom tree-sitter grammars directly into an `ast-grep` binary (with
-no runtime `dlopen`, no `sgconfig.yml` `libraryPath`, and no
-`--custom-languages=allow` flag), load `ast_grep_language` and `ast_grep_binary`
-from `@ast-grep//bazel:defs.bzl`:
+To bundle custom tree-sitter grammars with `ast-grep` via Bazel runfiles (with
+no upstream patches, no relinking of `ast-grep`, and no fragile `bazel-bin/` or
+`.cache/` `libraryPath` entries in `sgconfig.yml`), load `ast_grep_language`
+and `ast_grep_binary` from `@ast-grep//bazel:defs.bzl`:
 
 ```starlark
 load("@ast-grep//bazel:defs.bzl", "ast_grep_binary", "ast_grep_language")
@@ -70,8 +70,11 @@ ast_grep_binary(
 )
 ```
 
-Only the thin generated `main.rs` wrapper and link step run per binary;
-`@ast-grep//:ast_grep_lib` and `@ast-grep//:ast_grep_dynamic` remain cached.
+`ast_grep_language` accepts either `deps` (builds a platform-appropriate
+`.so`/`.dylib`/`.dll` automatically) or an existing `library` target.
+`ast_grep_binary` wraps `@ast-grep//:ast-grep` with a small native launcher
+that carries the shared libraries in Bazel runfiles and merges `customLanguages`
+with any project `sgconfig.yml` automatically.
 
 To validate the overlay through a local staged registry:
 

@@ -15,8 +15,6 @@ http_archive = use_repo_rule("@bazel_tools//tools/build_defs/repo:http.bzl", "ht
 http_archive(
     name = "ast_grep",
     build_file = "//bcr/overlay:BUILD.bazel",
-    patch_args = ["-p1"],
-    patches = ["//bcr/patches:static_languages.patch"],
     sha256 = "2a40a15fe439f24e24a88d2dd0bd3433a47bbd5032d43f6a4aa2522e397e8def",
     strip_prefix = "ast-grep-0.51.3",
     urls = ["https://github.com/ast-grep/ast-grep/archive/refs/tags/0.51.3.tar.gz"],
