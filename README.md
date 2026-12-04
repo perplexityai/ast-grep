@@ -76,6 +76,10 @@ ast_grep_binary(
 that carries the shared libraries in Bazel runfiles and merges `customLanguages`
 with any project `sgconfig.yml` automatically.
 
+See [examples/custom_language](examples/custom_language/README.md) for a
+complete runnable demo covering pattern search, rewrites, and `sgconfig.yml`
+project scans.
+
 To validate the overlay through a local staged registry:
 
 ```sh

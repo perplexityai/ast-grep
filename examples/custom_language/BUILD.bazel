@@ -1,0 +1,70 @@
+load("@ast-grep//bazel:defs.bzl", "ast_grep_binary", "ast_grep_language")
+load("@rules_cc//cc:cc_library.bzl", "cc_library")
+load("@rules_shell//shell:sh_test.bzl", "sh_test")
+
+platform(
+    name = "local_gnu",
+    constraint_values = [
+        "@llvm//constraints/libc:gnu.2.28",
+    ],
+    parents = ["@platforms//host"],
+)
+
+platform(
+    name = "buildbuddy_linux_x86_64_gnu",
+    constraint_values = [
+        "@platforms//cpu:x86_64",
+        "@platforms//os:linux",
+        "@llvm//constraints/libc:gnu.2.28",
+    ],
+    exec_properties = {
+        "Arch": "amd64",
+        "OSFamily": "Linux",
+        "container-image": "docker://gcr.io/flame-public/rbe-ubuntu22-04:latest",
+        "dockerNetwork": "off",
+    },
+)
+
+# 1. Compile your tree-sitter grammar as a standard cc_library.
+cc_library(
+    name = "minilang_parser",
+    srcs = ["grammar/parser.c"],
+    hdrs = ["grammar/tree_sitter/parser.h"],
+    alwayslink = True,
+    includes = ["grammar"],
+)
+
+# 2. Wrap it with ast_grep_language.
+#    Passing `deps` builds a platform-appropriate shared library (.so/.dylib/.dll)
+#    automatically; alternatively pass `library = ":your_grammar.so"` if you
+#    already have a shared library target.
+ast_grep_language(
+    name = "minilang",
+    expando_char = "_",
+    extensions = ["mini"],
+    symbol = "tree_sitter_minilang",
+    deps = [":minilang_parser"],
+)
+
+# 3. Bundle @ast-grep//:ast-grep and your custom language(s) together via runfiles.
+ast_grep_binary(
+    name = "ast-grep",
+    languages = [":minilang"],
+)
+
+sh_test(
+    name = "example_test",
+    size = "small",
+    srcs = ["example_test.sh"],
+    args = [
+        "$(rootpath :ast-grep)",
+        "$(rootpath :sgconfig.yml)",
+        "$(rootpath :sample.mini)",
+    ],
+    data = [
+        ":ast-grep",
+        ":sample.mini",
+        ":sgconfig.yml",
+        "rules/no-deprecated-key.yml",
+    ],
+)

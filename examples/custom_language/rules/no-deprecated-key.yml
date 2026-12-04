@@ -1,0 +1,7 @@
+id: no-deprecated-key
+language: minilang
+severity: error
+message: Avoid assigning to deprecated_key; rename it to modern_key.
+rule:
+  pattern: deprecated_key = $VAL
+fix: modern_key = $VAL
