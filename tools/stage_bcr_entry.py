@@ -51,8 +51,11 @@ def stage_entry(
         raise ValueError(f"{module}@{version} already exists in target registry")
 
     template = (source_registry / "MODULE.bazel").read_text()
-    if any(call in template for call in ("_override(", "register_toolchains(")):
-        raise ValueError("published MODULE.bazel contains development-only calls")
+    if "_override(" in template:
+        raise ValueError("published MODULE.bazel contains development-only overrides")
+    for match in re.finditer(r"register_toolchains\((.*?)\)", template, re.DOTALL):
+        if "dev_dependency = True" not in match.group(1):
+            raise ValueError("published MODULE.bazel register_toolchains must set dev_dependency = True")
     published_module = _stamp_module(template, version)
     source = _read_json(source_registry / "source.json")
 
@@ -68,15 +71,18 @@ def stage_entry(
     }
     patches_dir = source_registry / "patches"
     if patches_dir.is_dir():
-        patch_files = [p for p in sorted(patches_dir.rglob("*")) if p.is_file()]
+        patch_files = [p for p in sorted(patches_dir.rglob("*.patch")) if p.is_file()]
         if patch_files:
-            shutil.copytree(patches_dir, target_version / "patches")
+            target_patches = target_version / "patches"
+            target_patches.mkdir(parents=True, exist_ok=True)
             source["patch_strip"] = 1
-            source["patches"] = {
-                path.relative_to(target_version / "patches").as_posix(): _integrity(path)
-                for path in sorted((target_version / "patches").rglob("*"))
-                if path.is_file()
-            }
+            source["patches"] = {}
+            for patch_file in patch_files:
+                rel = patch_file.relative_to(patches_dir)
+                dest = target_patches / rel
+                dest.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(patch_file, dest)
+                source["patches"][rel.as_posix()] = _integrity(dest)
     (target_version / "source.json").write_text(json.dumps(source, indent=4) + "\n")
 
     if not (target_registry / "bazel_registry.json").exists():

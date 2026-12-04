@@ -41,9 +41,37 @@ or any of the underlying Rust library crates (`@ast-grep//:ast_grep_core`,
 
 `bcr/overlay` and `bcr/MODULE.bazel` are the single maintained source of truth.
 The publisher stamps a versioned BCR entry with SRI checksums and presubmit
-configuration. The published module uses the consumer's registered Rust and
-C/C++ toolchains; `@llvm` and `@default_rust_toolchains` are registered only in
-the development harness.
+configuration. Hermetic `@llvm` and `@rules_rs` (`@default_rust_toolchains`)
+toolchains are declared with `dev_dependency = True` so standalone development
+and BCR presubmit build hermetically while downstream consumers bring their own
+toolchains without registration conflicts.
+
+## Custom tree-sitter languages
+
+To compile custom tree-sitter grammars directly into an `ast-grep` binary (with
+no runtime `dlopen`, no `sgconfig.yml` `libraryPath`, and no
+`--custom-languages=allow` flag), load `ast_grep_language` and `ast_grep_binary`
+from `@ast-grep//bazel:defs.bzl`:
+
+```starlark
+load("@ast-grep//bazel:defs.bzl", "ast_grep_binary", "ast_grep_language")
+
+ast_grep_language(
+    name = "typespec",
+    expando_char = "_",
+    extensions = ["tsp"],
+    symbol = "tree_sitter_typespec",
+    deps = ["//oss/treesitter-typespec:parser"],
+)
+
+ast_grep_binary(
+    name = "ast-grep",
+    languages = [":typespec"],
+)
+```
+
+Only the thin generated `main.rs` wrapper and link step run per binary;
+`@ast-grep//:ast_grep_lib` and `@ast-grep//:ast_grep_dynamic` remain cached.
 
 To validate the overlay through a local staged registry:
 

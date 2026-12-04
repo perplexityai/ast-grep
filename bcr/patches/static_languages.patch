@@ -1,0 +1,218 @@
+--- a/crates/dynamic/src/lib.rs
++++ b/crates/dynamic/src/lib.rs
+@@ -30,21 +30,43 @@
+ 
+ impl DynamicLang {
+   pub fn all_langs() -> Vec<Self> {
+-    Self::langs()
++    let static_langs = Self::static_langs();
++    let static_offset = static_langs.len();
++    static_langs
+       .iter()
+       .enumerate()
+       .map(|(index, inner)| DynamicLang {
+         index: index as LangIndex,
+         expando: inner.expando_char,
+       })
++      .chain(
++        Self::dynamic_langs()
++          .iter()
++          .enumerate()
++          .map(|(index, inner)| DynamicLang {
++            index: (static_offset + index) as LangIndex,
++            expando: inner.expando_char,
++          }),
++      )
+       .collect()
+   }
+   pub fn file_types(&self) -> Types {
+     let mut builder = TypesBuilder::new();
+     let inner = self.inner();
+-    let mapping = LANG_INDEX.get().map(|v| v.as_slice()).unwrap_or(&[]);
++    let static_len = Self::static_langs().len() as LangIndex;
++    let (mapping, target_idx) = if self.index < static_len {
++      (
++        STATIC_LANG_INDEX.get().map(|v| v.as_slice()).unwrap_or(&[]),
++        self.index,
++      )
++    } else {
++      (
++        LANG_INDEX.get().map(|v| v.as_slice()).unwrap_or(&[]),
++        self.index - static_len,
++      )
++    };
+     for (ext, i) in mapping.iter() {
+-      if *i == self.index {
++      if *i == target_idx {
+         builder
+           .add(&inner.name, &format!("*.{ext}"))
+           .expect("file pattern must compile");
+@@ -78,8 +100,8 @@
+ impl FromStr for DynamicLang {
+   type Err = String;
+   fn from_str(name: &str) -> Result<Self, Self::Err> {
+-    let langs = Self::langs();
+-    for (i, lang) in langs.iter().enumerate() {
++    let static_langs = Self::static_langs();
++    for (i, lang) in static_langs.iter().enumerate() {
+       if lang.name == name {
+         return Ok(DynamicLang {
+           index: i as LangIndex,
+@@ -87,6 +109,15 @@
+         });
+       }
+     }
++    let static_offset = static_langs.len();
++    for (i, lang) in Self::dynamic_langs().iter().enumerate() {
++      if lang.name == name {
++        return Ok(DynamicLang {
++          index: (static_offset + i) as LangIndex,
++          expando: lang.expando_char,
++        });
++      }
++    }
+     Err(format!("unknown language `{name}`."))
+   }
+ }
+@@ -96,8 +127,8 @@
+   name: String,
+   meta_var_char: char,
+   expando_char: char,
+-  // NOTE: need to hold a reference of lib to avoid cleanup
+-  _lib: Library,
++  // NOTE: need to hold a reference of lib to avoid cleanup for dlopen'd languages
++  _lib: Option<Library>,
+ }
+ 
+ #[derive(Debug, Error)]
+@@ -142,8 +173,10 @@
+ }
+ 
+ // both use vec since lang will be small
++static STATIC_LANG: OnceLock<Vec<Inner>> = OnceLock::new();
++static STATIC_LANG_INDEX: OnceLock<Vec<(String, LangIndex)>> = OnceLock::new();
+ static DYNAMIC_LANG: OnceLock<Vec<Inner>> = OnceLock::new();
+-static LANG_INDEX: OnceLock<Vec<(String, u32)>> = OnceLock::new();
++static LANG_INDEX: OnceLock<Vec<(String, LangIndex)>> = OnceLock::new();
+ 
+ #[derive(Default)]
+ pub struct Registration {
+@@ -155,7 +188,55 @@
+   pub extensions: Vec<String>,
+ }
+ 
++/// Registration for a statically linked tree-sitter grammar compiled into the binary.
++#[derive(Clone)]
++pub struct StaticRegistration {
++  pub lang_name: String,
++  pub language_fn: unsafe extern "C" fn() -> *const std::ffi::c_void,
++  pub meta_var_char: Option<char>,
++  pub expando_char: Option<char>,
++  pub extensions: Vec<String>,
++}
++
++const _: () = assert!(
++  std::mem::size_of::<NativeTS>() == std::mem::size_of::<*const std::ffi::c_void>()
++);
++
+ impl DynamicLang {
++  /// Register statically linked languages before CLI execution.
++  /// May be called alongside `register()` for runtime `sgconfig.yml` languages.
++  pub fn register_static(regs: Vec<StaticRegistration>) -> Result<(), DynamicLangError> {
++    debug_assert!(STATIC_LANG.get().is_none());
++    let mut langs = vec![];
++    let mut mapping = vec![];
++    for reg in regs {
++      let func: unsafe extern "C" fn() -> NativeTS =
++        unsafe { std::mem::transmute(reg.language_fn) };
++      let lang = unsafe { func() };
++      let version = lang.abi_version();
++      if !(MIN_COMPATIBLE_LANGUAGE_VERSION..=LANGUAGE_VERSION).contains(&version) {
++        return Err(DynamicLangError::IncompatibleVersion(version));
++      }
++      let meta_var_char = reg.meta_var_char.unwrap_or('$');
++      let expando_char = reg.expando_char.unwrap_or(meta_var_char);
++      let inner = Inner {
++        name: reg.lang_name,
++        lang,
++        meta_var_char,
++        expando_char,
++        _lib: None,
++      };
++      langs.push(inner);
++      let idx = langs.len() as LangIndex - 1;
++      for ext in reg.extensions {
++        mapping.push((ext, idx));
++      }
++    }
++    STATIC_LANG.set(langs).ok();
++    STATIC_LANG_INDEX.set(mapping).ok();
++    Ok(())
++  }
++
+   /// The register function should be called exactly once before use.
+   pub fn register(regs: Vec<Registration>) -> Result<(), DynamicLangError> {
+     debug_assert!(DYNAMIC_LANG.get().is_none());
+@@ -187,7 +268,7 @@
+       lang,
+       meta_var_char,
+       expando_char,
+-      _lib,
++      _lib: Some(_lib),
+     };
+     langs.push(inner);
+     let idx = langs.len() as LangIndex - 1;
+@@ -197,11 +278,19 @@
+     Ok(())
+   }
+   fn inner(&self) -> &Inner {
+-    let langs = Self::langs();
+-    &langs[self.index as usize]
++    let static_langs = Self::static_langs();
++    if (self.index as usize) < static_langs.len() {
++      &static_langs[self.index as usize]
++    } else {
++      &Self::dynamic_langs()[self.index as usize - static_langs.len()]
++    }
+   }
+ 
+-  fn langs() -> &'static [Inner] {
++  fn static_langs() -> &'static [Inner] {
++    STATIC_LANG.get().map(|v| v.as_slice()).unwrap_or(&[])
++  }
++
++  fn dynamic_langs() -> &'static [Inner] {
+     DYNAMIC_LANG.get().map(|v| v.as_slice()).unwrap_or(&[])
+   }
+ }
+@@ -242,13 +331,27 @@
+ 
+   fn from_path<P: AsRef<Path>>(path: P) -> Option<Self> {
+     let ext = path.as_ref().extension()?.to_str()?;
++    let static_langs = Self::static_langs();
++    let static_mapping = STATIC_LANG_INDEX.get().map(|v| v.as_slice()).unwrap_or(&[]);
++    if let Some(found) = static_mapping.iter().find_map(|(p, idx)| {
++      if p == ext {
++        Some(Self {
++          index: *idx,
++          expando: static_langs[*idx as usize].expando_char,
++        })
++      } else {
++        None
++      }
++    }) {
++      return Some(found);
++    }
++    let static_offset = static_langs.len() as LangIndex;
+     let mapping = LANG_INDEX.get().map(|v| v.as_slice()).unwrap_or(&[]);
+-    let langs = Self::langs();
++    let langs = Self::dynamic_langs();
+     mapping.iter().find_map(|(p, idx)| {
+       if p == ext {
+-        let index = *idx;
+         Some(Self {
+-          index,
++          index: static_offset + *idx,
+           expando: langs[*idx as usize].expando_char,
+         })
+       } else {

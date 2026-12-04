@@ -1,3 +1,5 @@
+load("@ast-grep//bazel:defs.bzl", "ast_grep_binary", "ast_grep_language")
+load("@rules_cc//cc:cc_library.bzl", "cc_library")
 load("@rules_shell//shell:sh_test.bzl", "sh_test")
 
 platform(
@@ -31,10 +33,37 @@ platform(
     },
 )
 
+cc_library(
+    name = "minilang_parser",
+    srcs = ["custom_lang/parser.c"],
+    hdrs = ["custom_lang/tree_sitter/parser.h"],
+    alwayslink = True,
+    includes = ["custom_lang"],
+)
+
+ast_grep_language(
+    name = "minilang",
+    expando_char = "_",
+    extensions = ["mini"],
+    symbol = "tree_sitter_minilang",
+    deps = [":minilang_parser"],
+)
+
+ast_grep_binary(
+    name = "ast_grep_with_minilang",
+    languages = [":minilang"],
+)
+
 sh_test(
     name = "smoke_test",
     size = "small",
     srcs = ["smoke_test.sh"],
-    args = ["$(rootpath @ast-grep//:ast-grep)"],
-    data = ["@ast-grep//:ast-grep"],
+    args = [
+        "$(rootpath @ast-grep//:ast-grep)",
+        "$(rootpath :ast_grep_with_minilang)",
+    ],
+    data = [
+        ":ast_grep_with_minilang",
+        "@ast-grep//:ast-grep",
+    ],
 )

@@ -7,7 +7,34 @@ module(
 )
 
 bazel_dep(name = "platforms", version = "1.1.0")
+bazel_dep(name = "rules_cc", version = "0.2.25")
 bazel_dep(name = "rules_rs", version = "0.2.6")
+
+# Hermetic C/C++ and Rust toolchains for standalone development and BCR presubmit.
+# Marked dev_dependency = True so downstream consumers bring their own toolchains
+# without registration conflicts.
+bazel_dep(name = "llvm", version = "0.8.27", dev_dependency = True)
+
+register_toolchains(
+    "@llvm//toolchain:all",
+    dev_dependency = True,
+)
+
+toolchains = use_extension(
+    "@rules_rs//rs/toolchains:module_extension.bzl",
+    "toolchains",
+    dev_dependency = True,
+)
+toolchains.toolchain(
+    edition = "2024",
+    version = "1.95.0",
+)
+use_repo(toolchains, "default_rust_toolchains")
+
+register_toolchains(
+    "@default_rust_toolchains//...",
+    dev_dependency = True,
+)
 
 crate = use_extension(
     "@rules_rs//rs:extensions.bzl",
