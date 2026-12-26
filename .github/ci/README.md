@@ -1,16 +1,16 @@
 # CI architecture
 
-GitHub Actions uses BuildBuddy RBE (`grpcs://remote.buildbuddy.io`) as the main
-build and test workhorse, following the `perplexityai/gazelle_rs` setup:
-
-- Pull requests authenticate with `vars.BB_RO_KEY` and `--noremote_upload_local_results`
-  so untrusted builds can execute remotely and read the Action Cache without
-  writing to it.
-- Main branch pushes authenticate with `secrets.BB_RW_KEY` (scoped to the `ci`
-  environment) and `--remote_upload_local_results` to warm the Action Cache.
-- Cross-compiled `ast-grep` and `sg` binaries for Linux AMD64, macOS ARM64, and
-  Windows AMD64 are built remotely on BuildBuddy, fetched from BuildBuddy CAS by
-  `buildbuddy_artifacts.py`, and smoke-tested on native GitHub runners without
-  rebuilding on macOS or Windows.
+- BuildBuddy Workflows runs the Bazel 9.2.0/8.7.0 test and BCR consumer suites
+  from [`buildbuddy.yaml`](../../buildbuddy.yaml). BuildBuddy supplies
+  credentials to its own runs, so the repository stores no BuildBuddy keys.
+- Pull requests and merge queues use a separate remote cache from `main`; only
+  post-merge builds write the cache `main` reads.
+- GitHub Actions runs hook and release checks and cross-builds `ast-grep` and
+  `sg` for Linux AMD64, macOS ARM64 and Windows AMD64 without a remote cache.
+  Native jobs verify the commit, run attempt, repository, platform and SHA-256,
+  then run those binaries without compiling.
+- `CI` fails if any of these jobs or any BuildBuddy action fails or is missing.
+  It waits up to 90 minutes for BuildBuddy. After rerunning a failed BuildBuddy
+  action, rerun the failed GitHub Actions jobs too.
 - BCR publishing (`publish-bcr.yml`) and Release Please (`release-please.yml`)
   require green `ci.yml` runs on the exact `main` commit via `gha-release-gate.py`.

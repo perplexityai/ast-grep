@@ -94,9 +94,8 @@ bazel test --registry="file://$registry" \
 
 ## CI and releases
 
-CI runs on BuildBuddy RBE (`grpcs://remote.buildbuddy.io`) with:
-- `vars.BB_RO_KEY` on pull requests (`--noremote_upload_local_results`)
-- `secrets.BB_RW_KEY` in the `ci` environment on `main` pushes (`--remote_upload_local_results`)
+BuildBuddy Workflows runs the Bazel tests from [`buildbuddy.yaml`](buildbuddy.yaml)
+and supplies its own credentials. GitHub Actions stores no BuildBuddy keys and uses:
 - `secrets.GH_RELEASE_TOKEN` for `release-please.yml`
 - `secrets.BCR_PUBLISH_TOKEN` for `publish-bcr.yml`
 

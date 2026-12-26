@@ -20,7 +20,7 @@ case "${1:-}" in
     # Standalone consumer modules do not have @ast_grep_development, so override
     # the BuildBuddy execution platform to their local definition.
     platform_flags=()
-    if [[ -n "${BB_RO_KEY:-}${BB_RW_KEY:-}" ]]; then
+    if [[ -n "${BUILDBUDDY_ARTIFACTS_DIRECTORY:-}" ]]; then
       platform_flags=(
         --extra_execution_platforms=//:buildbuddy_linux_x86_64_gnu
         --platforms=//:buildbuddy_linux_x86_64_gnu
